@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated citizen profile and ward/notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User full display name in Bengali or English." },
+        "email": { "type": "string", "description": "Google account email address." },
+        "phone": { "type": "string", "description": "Optional citizen contact phone number." },
+        "wardNumber": { "type": "integer", "description": "Selected union ward number (1 to 9)." },
+        "photoUrl": { "type": "string", "description": "Optional profile photo URL." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether push notifications for notices are enabled." },
+        "prayerAlertsEnabled": { "type": "boolean", "description": "Whether daily prayer reminder notifications are enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when profile was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when profile was last updated." }
+      },
+      "required": ["userId", "displayName", "wardNumber", "notificationsEnabled", "prayerAlertsEnabled", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authoritative record of granted Union Parishad administrators.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the admin." },
+        "email": { "type": "string", "description": "Admin email address." },
+        "name": { "type": "string", "description": "Admin display name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Official Union Parishad notice board announcement.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "Admin UID who created the notice." },
+        "title": { "type": "string", "description": "Notice headline." },
+        "body": { "type": "string", "description": "Full notice details." },
+        "category": { "type": "string", "enum": ["GENERAL", "URGENT", "DEVELOPMENT", "HEALTH", "AGRICULTURE", "ALLOWANCE"], "description": "Notice category code." },
+        "pinned": { "type": "boolean", "description": "Whether the notice is pinned/highlighted on home screen." },
+        "wardNumber": { "type": "integer", "description": "Target ward (0 for all wards, 1-9 for specific ward)." },
+        "published": { "type": "boolean", "description": "Visibility flag for published citizen notices." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["authorId", "title", "body", "category", "pinned", "wardNumber", "published", "createdAt", "updatedAt"]
+    },
+    "UnionInfo": {
+      "title": "UnionInfo",
+      "description": "General information and leadership contacts for 5 No. Upadhi Uttar Union and Matlab Dakshin Upazila.",
+      "type": "object",
+      "properties": {
+        "unionName": { "type": "string" },
+        "upazilaName": { "type": "string" },
+        "districtName": { "type": "string" },
+        "divisionName": { "type": "string" },
+        "chairmanName": { "type": "string" },
+        "chairmanPhone": { "type": "string" },
+        "secretaryName": { "type": "string" },
+        "secretaryPhone": { "type": "string" },
+        "unoName": { "type": "string" },
+        "unoPhone": { "type": "string" },
+        "areaSqKm": { "type": "string" },
+        "population": { "type": "string" },
+        "totalVillages": { "type": "integer" },
+        "officeAddress": { "type": "string" },
+        "officeHours": { "type": "string" },
+        "description": { "type": "string" },
+        "published": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unionName", "upazilaName", "districtName", "chairmanName", "secretaryName", "totalVillages", "published", "updatedBy", "updatedAt"]
+    },
+    "WardInfo": {
+      "title": "WardInfo",
+      "description": "Directory and representative details for Wards 1 to 9.",
+      "type": "object",
+      "properties": {
+        "wardNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "villages": { "type": "string" },
+        "memberName": { "type": "string" },
+        "memberPhone": { "type": "string" },
+        "femaleMemberName": { "type": "string" },
+        "femaleMemberPhone": { "type": "string" },
+        "gramPoliceName": { "type": "string" },
+        "gramPolicePhone": { "type": "string" },
+        "landmarks": { "type": "string" },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["wardNumber", "title", "villages", "memberName", "published", "updatedAt"]
+    },
+    "EmergencyService": {
+      "title": "EmergencyService",
+      "description": "Emergency hotline and local service contact.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["POLICE", "FIRE", "MEDICAL", "ELECTRICITY", "HELPLINE", "DISASTER"] },
+        "phone": { "type": "string" },
+        "location": { "type": "string" },
+        "available24x7": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "phone", "available24x7", "published", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Citizen complaint submitted to the Union Parishad.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the citizen submitting the complaint." },
+        "reporterName": { "type": "string" },
+        "reporterPhone": { "type": "string" },
+        "wardNumber": { "type": "integer" },
+        "category": { "type": "string", "enum": ["ROAD", "WATER", "ELECTRICITY", "SANITATION", "CORRUPTION", "OTHER"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "IN_REVIEW", "RESOLVED", "REJECTED"] },
+        "adminReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "reporterName", "reporterPhone", "wardNumber", "category", "title", "description", "status", "createdAt", "updatedAt"]
+    },
+    "ServiceApplication": {
+      "title": "ServiceApplication",
+      "description": "Citizen digital application for Union Parishad certificates and services.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "applicantName": { "type": "string" },
+        "fatherOrHusbandName": { "type": "string" },
+        "nidOrBirthReg": { "type": "string" },
+        "phone": { "type": "string" },
+        "wardNumber": { "type": "integer" },
+        "village": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["BIRTH_REG", "DEATH_REG", "CITIZENSHIP", "CHARACTER", "WARISH", "TRADE_LICENSE", "ALLOWANCE", "HOLDING_TAX", "OTHER"] },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "IN_REVIEW", "APPROVED", "REJECTED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "applicantName", "fatherOrHusbandName", "nidOrBirthReg", "phone", "wardNumber", "village", "serviceType", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private per-user profile and settings document."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role assignment documents."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/Notice" },
+      "description": "Union Parishad official notice board."
+    },
+    "/unionInfo/{docId}": {
+      "schema": { "$ref": "#/entities/UnionInfo" },
+      "description": "Union & Upazila metadata managed by admins."
+    },
+    "/wards/{wardId}": {
+      "schema": { "$ref": "#/entities/WardInfo" },
+      "description": "Ward 1-9 directory and representatives."
+    },
+    "/emergencyServices/{serviceId}": {
+      "schema": { "$ref": "#/entities/EmergencyService" },
+      "description": "Emergency hotline and local emergency contacts."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Citizen complaints and admin resolutions."
+    },
+    "/serviceApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/ServiceApplication" },
+      "description": "Citizen service applications for certificates, licenses, and allowances."
+    }
+  }
+}

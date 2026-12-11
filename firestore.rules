@@ -1,0 +1,349 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         request.auth.token.email == 'hmmainuddin71@gmail.com' &&
+         request.auth.token.get('email_verified', false) == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+             data.wardNumber is int && data.wardNumber >= 1 && data.wardNumber <= 9 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.notificationsEnabled is bool &&
+             data.prayerAlertsEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidNotice(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 150 &&
+             data.body is string && data.body.size() >= 5 && data.body.size() <= 3000 &&
+             data.category in ['GENERAL', 'URGENT', 'DEVELOPMENT', 'HEALTH', 'AGRICULTURE', 'ALLOWANCE'] &&
+             data.pinned is bool &&
+             data.wardNumber is int && data.wardNumber >= 0 && data.wardNumber <= 9 &&
+             data.published is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUnionInfo(data) {
+      return data.unionName is string && data.unionName.size() >= 1 && data.unionName.size() <= 120 &&
+             data.upazilaName is string && data.upazilaName.size() >= 1 && data.upazilaName.size() <= 120 &&
+             data.districtName is string && data.districtName.size() >= 1 && data.districtName.size() <= 120 &&
+             (!('divisionName' in data) || (data.divisionName is string && data.divisionName.size() <= 120)) &&
+             data.chairmanName is string && data.chairmanName.size() >= 1 && data.chairmanName.size() <= 100 &&
+             (!('chairmanPhone' in data) || (data.chairmanPhone is string && data.chairmanPhone.size() <= 25)) &&
+             data.secretaryName is string && data.secretaryName.size() >= 1 && data.secretaryName.size() <= 100 &&
+             (!('secretaryPhone' in data) || (data.secretaryPhone is string && data.secretaryPhone.size() <= 25)) &&
+             (!('unoName' in data) || (data.unoName is string && data.unoName.size() <= 100)) &&
+             (!('unoPhone' in data) || (data.unoPhone is string && data.unoPhone.size() <= 25)) &&
+             (!('areaSqKm' in data) || (data.areaSqKm is string && data.areaSqKm.size() <= 40)) &&
+             (!('population' in data) || (data.population is string && data.population.size() <= 40)) &&
+             data.totalVillages is int && data.totalVillages >= 1 && data.totalVillages <= 500 &&
+             (!('officeAddress' in data) || (data.officeAddress is string && data.officeAddress.size() <= 300)) &&
+             (!('officeHours' in data) || (data.officeHours is string && data.officeHours.size() <= 120)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 3000)) &&
+             data.published is bool &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWardInfo(data) {
+      return data.wardNumber is int && data.wardNumber >= 1 && data.wardNumber <= 9 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.villages is string && data.villages.size() >= 1 && data.villages.size() <= 500 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 100 &&
+             (!('memberPhone' in data) || (data.memberPhone is string && data.memberPhone.size() <= 25)) &&
+             (!('femaleMemberName' in data) || (data.femaleMemberName is string && data.femaleMemberName.size() <= 100)) &&
+             (!('femaleMemberPhone' in data) || (data.femaleMemberPhone is string && data.femaleMemberPhone.size() <= 25)) &&
+             (!('gramPoliceName' in data) || (data.gramPoliceName is string && data.gramPoliceName.size() <= 100)) &&
+             (!('gramPolicePhone' in data) || (data.gramPolicePhone is string && data.gramPolicePhone.size() <= 25)) &&
+             (!('landmarks' in data) || (data.landmarks is string && data.landmarks.size() <= 500)) &&
+             data.published is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEmergencyService(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category in ['POLICE', 'FIRE', 'MEDICAL', 'ELECTRICITY', 'HELPLINE', 'DISASTER'] &&
+             data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 25 &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 200)) &&
+             data.available24x7 is bool &&
+             data.published is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidComplaint(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+             data.reporterPhone is string && data.reporterPhone.size() >= 5 && data.reporterPhone.size() <= 25 &&
+             data.wardNumber is int && data.wardNumber >= 1 && data.wardNumber <= 9 &&
+             data.category in ['ROAD', 'WATER', 'ELECTRICITY', 'SANITATION', 'CORRUPTION', 'OTHER'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 150 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+             data.status in ['PENDING', 'IN_REVIEW', 'RESOLVED', 'REJECTED'] &&
+             (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidServiceApplication(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 80 &&
+             data.fatherOrHusbandName is string && data.fatherOrHusbandName.size() >= 2 && data.fatherOrHusbandName.size() <= 80 &&
+             data.nidOrBirthReg is string && data.nidOrBirthReg.size() >= 5 && data.nidOrBirthReg.size() <= 40 &&
+             data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 25 &&
+             data.wardNumber is int && data.wardNumber >= 1 && data.wardNumber <= 9 &&
+             data.village is string && data.village.size() >= 2 && data.village.size() <= 120 &&
+             data.serviceType in ['BIRTH_REG', 'DEATH_REG', 'CITIZENSHIP', 'CHARACTER', 'WARISH', 'TRADE_LICENSE', 'ALLOWANCE', 'HOLDING_TAX', 'OTHER'] &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 1500)) &&
+             data.status in ['PENDING', 'IN_REVIEW', 'APPROVED', 'REJECTED'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (Strict PII Isolation, no role fields)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'wardNumber', 'notificationsEnabled', 'prayerAlertsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'wardNumber', 'photoUrl', 'notificationsEnabled', 'prayerAlertsEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'wardNumber', 'photoUrl', 'notificationsEnabled', 'prayerAlertsEnabled', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. Admins (Only existing/bootstrapped admins can manage; users can check their own doc)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       incoming().uid == adminUid &&
+                       incoming().keys().hasAll(['uid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'name', 'createdAt']) &&
+                       isValidAdminUser(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       isValidAdminUser(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name']);
+
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // 3. Notices (Citizens read published notices; Admins manage all notices)
+    match /notices/{noticeId} {
+      allow get: if isSignedIn() && isValidId(noticeId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(noticeId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'title', 'body', 'category', 'pinned', 'wardNumber', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'title', 'body', 'category', 'pinned', 'wardNumber', 'published', 'createdAt', 'updatedAt']) &&
+                       isValidNotice(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(noticeId) &&
+                       isValidNotice(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'pinned', 'wardNumber', 'published', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    // 4. Union & Upazila Info
+    match /unionInfo/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(docId) &&
+                       incoming().updatedBy == request.auth.uid &&
+                       incoming().keys().hasAll(['unionName', 'upazilaName', 'districtName', 'chairmanName', 'secretaryName', 'totalVillages', 'published', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['unionName', 'upazilaName', 'districtName', 'divisionName', 'chairmanName', 'chairmanPhone', 'secretaryName', 'secretaryPhone', 'unoName', 'unoPhone', 'areaSqKm', 'population', 'totalVillages', 'officeAddress', 'officeHours', 'description', 'published', 'updatedBy', 'updatedAt']) &&
+                       isValidUnionInfo(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(docId) &&
+                       isValidUnionInfo(incoming()) &&
+                       incoming().updatedBy == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['unionName', 'upazilaName', 'districtName', 'divisionName', 'chairmanName', 'chairmanPhone', 'secretaryName', 'secretaryPhone', 'unoName', 'unoPhone', 'areaSqKm', 'population', 'totalVillages', 'officeAddress', 'officeHours', 'description', 'published', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // 5. Wards (1-9)
+    match /wards/{wardId} {
+      allow get: if isSignedIn() && isValidId(wardId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(wardId) &&
+                       incoming().keys().hasAll(['wardNumber', 'title', 'villages', 'memberName', 'published', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['wardNumber', 'title', 'villages', 'memberName', 'memberPhone', 'femaleMemberName', 'femaleMemberPhone', 'gramPoliceName', 'gramPolicePhone', 'landmarks', 'published', 'updatedAt']) &&
+                       isValidWardInfo(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(wardId) &&
+                       isValidWardInfo(incoming()) &&
+                       incoming().wardNumber == existing().wardNumber &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'villages', 'memberName', 'memberPhone', 'femaleMemberName', 'femaleMemberPhone', 'gramPoliceName', 'gramPolicePhone', 'landmarks', 'published', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(wardId);
+    }
+
+    // 6. Emergency Services
+    match /emergencyServices/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       incoming().keys().hasAll(['title', 'category', 'phone', 'available24x7', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'category', 'phone', 'location', 'available24x7', 'published', 'createdAt', 'updatedAt']) &&
+                       isValidEmergencyService(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       isValidEmergencyService(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'phone', 'location', 'available24x7', 'published', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // 7. Citizen Complaints (Owner isolated + Admin review)
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(complaintId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('adminReply' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'reporterName', 'reporterPhone', 'wardNumber', 'category', 'title', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'reporterName', 'reporterPhone', 'wardNumber', 'category', 'title', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidComplaint(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(complaintId) &&
+                       isValidComplaint(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt'])) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'PENDING' &&
+                           incoming().status == 'PENDING' &&
+                           !('adminReply' in incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['reporterPhone', 'wardNumber', 'category', 'title', 'description', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(complaintId) && (
+        (existing().userId == request.auth.uid && existing().status == 'PENDING') ||
+        isAdmin()
+      );
+    }
+
+    // 8. Citizen Service Applications (Owner isolated + Admin approval)
+    match /serviceApplications/{applicationId} {
+      allow get: if isSignedIn() && isValidId(applicationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('adminNote' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'applicantName', 'fatherOrHusbandName', 'nidOrBirthReg', 'phone', 'wardNumber', 'village', 'serviceType', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'applicantName', 'fatherOrHusbandName', 'nidOrBirthReg', 'phone', 'wardNumber', 'village', 'serviceType', 'details', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidServiceApplication(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       isValidServiceApplication(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'PENDING' &&
+                           incoming().status == 'PENDING' &&
+                           !('adminNote' in incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['applicantName', 'fatherOrHusbandName', 'nidOrBirthReg', 'phone', 'wardNumber', 'village', 'serviceType', 'details', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(applicationId) && (
+        (existing().userId == request.auth.uid && existing().status == 'PENDING') ||
+        isAdmin()
+      );
+    }
+  }
+}

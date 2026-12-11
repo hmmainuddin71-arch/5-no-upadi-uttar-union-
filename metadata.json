@@ -1,0 +1,6 @@
+{
+  "name": "আমাদের ৫নং উপাধি উত্তর ইউনিয়ন",
+  "description": "৫নং উপাধি উত্তর ইউনিয়ন পরিষদের ডিজিটাল সেবা, নোটিশ বোর্ড, জরুরি সেবা, ওয়ার্ড তথ্য, নামাজের সময়সূচি ও অভিযোগ দাখিল অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
